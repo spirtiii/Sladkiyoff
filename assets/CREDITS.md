@@ -47,7 +47,7 @@ Each folder in `textures/` contains `diff.jpg` (albedo, 1024²), `nor.jpg`
 
 ## Everything else
 Character models, animations, weapons, props, decals (cracks, stains, signs, paper),
-sound effects and ambience are generated procedurally by the game code and are
+the remaining sound cues (see "Sounds") are generated procedurally by the game code and are
 original to this project.
 
 ## Map previews
@@ -57,3 +57,26 @@ built-in renderer), so they carry the same license as the project.
 ## Fonts
 Rajdhani and Russo One (SIL Open Font License) are loaded from Google Fonts when
 online; the interface falls back to system fonts offline.
+
+## Sounds (`assets/audio/`, built by `tools/build-audio.py`)
+All CC0 1.0 (public domain). Each file was cut, trimmed, normalised and re-encoded (OGG + MP3).
+
+| Game sounds | Source | Author / page |
+|---|---|---|
+| ak, ak_3p, glock, glock_3p, awp, awp_3p, shotFar | The Free Firearm Sound Library — recordings of an AK‑47, Walther PPQ (9 mm) and Tikka bolt‑action rifle (.30‑06), near and mid distance | freefirearmsfx.com team, via opengameart.org/content/the-free-firearm-sound-library |
+| step_*, imp_*, shell, bounce | Impact Sounds (footsteps on concrete / wood / snow, metal, wood, glass, soft, punch, tin impacts) | Kenney — kenney.nl/assets/impact-sounds |
+| hover, uiClick, confirm, back, empty | Interface Sounds | Kenney — kenney.nl/assets/interface-sounds |
+| magOut, magIn | assaultriflereload1 / gunreload1 | springyspringo — opengameart.org/content/gun-reload-sounds |
+| magIn | clipload1, clipload2 | bmaczero — opengameart.org/content/gun-reload-sound-effects |
+| magOut, bolt | gun_reload.2 | starninjas — opengameart.org/content/2-gun-reloads |
+| explosion | Chunky Explosion | Joth — opengameart.org/content/chunky-explosion |
+| amb_city | High traffic road sounds | ignasd — opengameart.org/content/high-traffic-road-sounds |
+| amb_desert | Mild Wind Background Noise | bashar3a — opengameart.org/content/mild-wind-background-noise |
+| amb_industrial, amb_warehouse | AMB Outside 1 (field recording) + machine_08 from 30 CC0 SFX loops | kresiek-the-furry — opengameart.org/content/amb-outside-1; rubberduck — opengameart.org/content/30-cc0-sfx-loops |
+
+Not used on purpose: OpenGameArt "Gunshot Sounds" (page says CC0, but the archive's own
+licence file says CC‑BY 3.0) and a "low-rumbling" file whose name suggests it was re-uploaded
+from another site.
+
+Hit markers, kill/countdown/victory jingles, knife swing, grenade pin and the menu music bed
+stay procedurally synthesised (original), and every recorded sound keeps a synthesised fallback.

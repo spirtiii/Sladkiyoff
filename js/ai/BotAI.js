@@ -391,7 +391,7 @@ export class Bot {
     g.effects.muzzle(muzzle, this.weapon === 'awp');
     if (Math.random() < 0.5) g.effects.tracer(muzzle, end, 0xffc880);
     const occluded = !g.physics.lineOfSight(g.camera.position, muzzle);
-    g.audio.playAt(this.weapon, muzzle, { volume: this.weapon === 'awp' ? 1 : 0.8, ref: 5, occluded, far: 'shotFar', reverb: 0.6 });
+    g.audio.playAt(this.weapon + '_3p', muzzle, { volume: this.weapon === 'awp' ? 1 : 0.8, ref: 5, occluded, far: 'shotFar', reverb: 0.6 });
     if (best) {
       let dmg = sp.damage * Math.pow(sp.falloff || 1, best.distance / 10);
       if (best.head) dmg *= sp.head || 2; else if (best.legs) dmg *= 0.75;

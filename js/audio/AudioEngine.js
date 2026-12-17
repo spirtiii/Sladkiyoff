@@ -1,9 +1,23 @@
 /*
- * Web Audio engine. Every sound is synthesised once into an AudioBuffer at start-up (no files to
- * download, nothing to license). Spatial sounds use HRTF panning, distance / occlusion low-pass
+ * Web Audio engine. Real CC0 recordings (assets/audio, see assets/CREDITS.md) are loaded in the
+ * background with several variants per sound; every sound also has a synthesised fallback, so the
+ * game is never silent if a file fails to load. Spatial sounds use HRTF panning, distance / occlusion low-pass
  * filtering and a convolution reverb whose wet mix follows the room the listener is in.
  */
+import { SAMPLES } from './samples.js';
+
 const SR_AMB = 22050;
+
+/** Drops leading silence / encoder padding so gunshots start on the exact frame they are fired. */
+function trimStart(buf, ctx, threshold = 0.004) {
+  const ch = buf.getChannelData(0); let i = 0;
+  while (i < ch.length && Math.abs(ch[i]) < threshold) i++;
+  i = Math.max(0, i - Math.floor(buf.sampleRate * 0.001));
+  if (i < buf.sampleRate * 0.002) return buf;
+  const out = ctx.createBuffer(buf.numberOfChannels, buf.length - i, buf.sampleRate);
+  for (let c = 0; c < buf.numberOfChannels; c++) out.copyToChannel(buf.getChannelData(c).subarray(i), c);
+  return out;
+}
 
 function rngFactory(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296) * 2 - 1; }
 
@@ -11,6 +25,7 @@ export class AudioEngine {
   constructor(settings) {
     this.settings = settings; this.ctx = null; this.buffers = {}; this.ambient = null; this.music = null;
     this.reverbMix = 0; this.lastFoot = 0; this.voices = 0;
+    this.variants = {}; this.lastVariant = {};
   }
 
   /** Must be called from a user gesture (iOS). Safe to call repeatedly. */
@@ -34,6 +49,7 @@ export class AudioEngine {
     this.setRoom(0, true);
     this.applyVolumes();
     this.generate();
+    this.loadSamples();
     document.addEventListener('visibilitychange', () => { if (!this.ctx) return; document.hidden ? this.ctx.suspend() : this.ctx.resume(); });
   }
 
@@ -206,11 +222,44 @@ export class AudioEngine {
     return out;
   }
 
+  // ------------------------------------------------------------------ recorded samples
+  async loadSamples() {
+    const ogg = !!document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"');
+    const order = ogg ? ['ogg', 'mp3'] : ['mp3', 'ogg'];
+    const decode = ab => new Promise((res, rej) => this.ctx.decodeAudioData(ab, res, rej));
+    const load = async file => {
+      for (const ext of order) {
+        try {
+          const r = await fetch(`./assets/audio/${file}.${ext}`); if (!r.ok) continue;
+          return trimStart(await decode(await r.arrayBuffer()), this.ctx);
+        } catch { /* try next format */ }
+      }
+      return null;
+    };
+    await Promise.all(Object.entries(SAMPLES).map(async ([name, files]) => {
+      const bufs = (await Promise.all(files.map(load))).filter(Boolean);
+      if (bufs.length) this.variants[name] = bufs;
+    }));
+    // ambience started before the recordings arrived: swap the synthesised bed for the real one
+    if (this.ambient && !this.ambient.recorded && this.variants['amb_' + this.ambient.kind]) this.startAmbience(this.ambient.kind);
+  }
+
+  /** Random recorded variant (never the same twice in a row), else the synthesised buffer. */
+  pick(name) {
+    const v = this.variants[name];
+    if (!v) return this.buffers[name] || (name.endsWith('_3p') ? this.pick(name.slice(0, -3)) : undefined);
+    if (v.length === 1) return v[0];
+    let i = Math.floor(Math.random() * v.length);
+    if (i === this.lastVariant[name]) i = (i + 1) % v.length;
+    this.lastVariant[name] = i;
+    return v[i];
+  }
+
   // ------------------------------------------------------------------ playback
   /** Non-spatial sound (UI / first person). */
   play(name, { volume = 1, rate = 1, jitter = 0.04, bus = 'sfx', reverb = 0 } = {}) {
-    if (!this.ctx || !this.buffers[name]) return;
-    const src = this.ctx.createBufferSource(); src.buffer = this.buffers[name];
+    const buf = this.ctx && this.pick(name); if (!buf) return;
+    const src = this.ctx.createBufferSource(); src.buffer = buf;
     src.playbackRate.value = rate * (1 + (Math.random() - 0.5) * jitter * 2);
     const g = this.ctx.createGain(); g.gain.value = volume;
     src.connect(g).connect(bus === 'ui' ? this.ui : this.sfx);
@@ -220,11 +269,13 @@ export class AudioEngine {
 
   /** 3D sound at a world position with distance / occlusion filtering. */
   playAt(name, pos, { volume = 1, rate = 1, jitter = 0.05, ref = 2.5, occluded = false, reverb = 0.5, far = null } = {}) {
-    if (!this.ctx || !this.buffers[name] || this.voices > 40) return;
+    if (!this.ctx || this.voices > 56 || !this.pick(name)) return;
+    // under load drop minor sounds first so gunshots and explosions are never lost
+    if (this.voices > 32 && /^(step_|imp_|shell|bounce)/.test(name)) return;
     const L = this.listenerPos; const dist = L ? Math.hypot(pos.x - L.x, pos.y - L.y, pos.z - L.z) : 0;
     if (dist > 140) return;
     const useFar = far && dist > 35;
-    const src = this.ctx.createBufferSource(); src.buffer = this.buffers[useFar ? far : name];
+    const src = this.ctx.createBufferSource(); src.buffer = this.pick(useFar ? far : name);
     src.playbackRate.value = rate * (1 + (Math.random() - 0.5) * jitter * 2);
     const filter = this.ctx.createBiquadFilter(); filter.type = 'lowpass';
     filter.frequency.value = Math.max(500, 18000 / (1 + dist * 0.06)) * (occluded ? 0.12 : 1);
@@ -240,8 +291,9 @@ export class AudioEngine {
   }
 
   footstep(surface, pos, volume = 0.5, local = false) {
-    const v = Math.floor(Math.random() * 3);
-    const name = 'step_' + (this.buffers['step_' + surface + v] ? surface : 'concrete') + v;
+    let name;
+    if (this.variants['step_' + surface]) name = 'step_' + surface;
+    else { const v = Math.floor(Math.random() * 3); name = 'step_' + (this.buffers['step_' + surface + v] ? surface : 'concrete') + v; }
     if (local) this.play(name, { volume, jitter: 0.08, reverb: 0.3 });
     else this.playAt(name, pos, { volume, jitter: 0.08, ref: 2, reverb: 0.3 });
   }
@@ -263,10 +315,12 @@ export class AudioEngine {
   startAmbience(kind) {
     if (!this.ctx) return;
     this.stopAmbience();
-    const src = this.ctx.createBufferSource(); src.buffer = this.ambienceBuffer(kind); src.loop = true;
-    const g = this.ctx.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(kind === 'menu' ? 0.5 : 0.35, this.ctx.currentTime, 1.2);
+    // real recorded bed when loaded, synthesised one otherwise
+    const rec = this.variants['amb_' + kind]?.[0];
+    const src = this.ctx.createBufferSource(); src.buffer = rec || this.ambienceBuffer(kind); src.loop = true;
+    const g = this.ctx.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(kind === 'menu' ? 0.5 : rec ? 0.6 : 0.35, this.ctx.currentTime, 1.2);
     src.connect(g).connect(kind === 'menu' ? this.musicBus : this.ambBus); src.start();
-    this.ambient = { src, g };
+    this.ambient = { src, g, kind, recorded: !!rec };
   }
   stopAmbience() {
     if (!this.ambient || !this.ctx) return;
