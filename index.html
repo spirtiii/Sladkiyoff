@@ -1,33 +1,140 @@
 <!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <title>SLADKIYOFF — Mobile Tactical FPS</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Russo+One&display=swap">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#080b0f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="SLADKIYOFF 2.0 — тактический 3D-шутер для браузера и смартфонов.">
+  <title>SLADKIYOFF 2.0 — Mobile Tactical FPS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Russo+One&display=swap">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="preload" href="./vendor/three/build/three.core.js" as="script" crossorigin>
+  <script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
 </head>
 <body>
-  <main id="app">
-    <section id="menu" class="screen">
-      <div class="menu-noise"></div><header><span class="eyebrow">MOBILE TACTICAL FPS</span><h1>SLADKIY<span>OFF</span></h1><p>Сенсорный шутер. Тактика решает.</p></header>
-      <div class="map-carousel" id="map-carousel"></div>
-      <div class="menu-controls"><label>ГРАФИКА <select id="quality"><option value="low">НИЗКАЯ</option><option value="medium" selected>СРЕДНЯЯ</option><option value="high">ВЫСОКАЯ</option></select></label><label>СКИН AK <select id="skin"><option value="default">DEFAULT</option><option value="redline">REDLINE</option><option value="asimov">ASIMOV</option></select></label></div>
-      <button id="play" class="action">В БОЙ <b>›</b></button><button id="fullscreen" class="quiet">⛶ НА ВЕСЬ ЭКРАН</button>
-    </section>
-    <section id="loading" class="screen hidden"><div class="loading-art"></div><div class="loading-copy"><span class="eyebrow" id="mode-name">КОМАНДНЫЙ БОЙ</span><h2 id="loading-map">SANDSTONE</h2><p id="tip"></p><div class="progress"><i id="progress"></i></div><b id="progress-text">ПОДГОТОВКА 0%</b><div id="countdown"></div></div></section>
-    <div id="game"></div>
-    <section id="hud" class="hidden">
-      <div id="look-zone" aria-label="Зона наведения"></div><div id="move-zone" aria-label="Джойстик"><div id="joystick"><i></i></div></div>
-      <div id="vignette"></div><div id="crosshair"><i></i></div><div id="hitmarker">×</div>
-      <div class="topbar"><button id="exit" class="hud-small">☰</button><div><b id="score">0</b><small> УБИЙСТВ</small></div><div id="ammo">30 / 90</div></div>
-      <div id="feed"></div><div id="toast"></div>
-      <button id="left-fire" class="touch fire mini">●</button><button id="fire" class="touch fire">●</button>
-      <button id="jump" class="touch utility">↑<small>ПРЫЖОК</small></button><button id="crouch" class="touch utility">⇣<small>ПРИСЕСТЬ</small></button>
-      <button id="reload" class="touch utility">↻<small>RELOAD</small></button><button id="inspect" class="touch utility">◉<small>ОСМОТР</small></button><button id="zoom" class="touch utility">⌕<small>ZOOM</small></button>
-      <div id="slots"><button data-weapon="knife">НОЖ</button><button data-weapon="glock">GLOCK</button><button data-weapon="ak" class="active">AK-47</button><button data-weapon="awp">AWP</button><button data-weapon="grenade">●</button></div>
-      <button id="objective" class="objective hidden">▣ ЗАЛОЖИТЬ C4</button>
-    </section>
-  </main>
+  <div id="game"></div>
+
+  <!-- ============ MAIN MENU ============ -->
+  <section id="menu" class="screen menu hidden">
+    <div class="menu-vignette"></div>
+    <header class="menu-top">
+      <div class="profile-chip"><b id="lvl">1</b><div><span>УРОВЕНЬ</span><i class="xpbar"><i id="xpfill"></i></i></div></div>
+      <nav class="menu-nav">
+        <button data-open="stats" class="icon-btn" title="Статистика">▤<small>СТАТИСТИКА</small></button>
+        <button data-open="achievements" class="icon-btn" title="Достижения">★<small>НАГРАДЫ</small></button>
+        <button data-open="settings" class="icon-btn" title="Настройки">⚙<small>НАСТРОЙКИ</small></button>
+        <button id="fullscreen" class="icon-btn" title="Полный экран">⛶<small>ЭКРАН</small></button>
+      </nav>
+    </header>
+    <div class="menu-body">
+      <div class="menu-col">
+        <h1 class="logo">SLADKIY<span>OFF</span><sup>2.0</sup></h1>
+        <p class="tagline">Тактический шутер нового поколения</p>
+        <div class="block"><label>РЕЖИМ</label><div id="mode-chips" class="chips"></div><p id="mode-desc" class="hint"></p></div>
+        <div class="block"><label>КАРТА</label><div id="map-cards" class="map-cards"></div></div>
+        <div class="block row"><div><label>СЛОЖНОСТЬ ИИ</label><div id="diff-chips" class="chips small"></div></div></div>
+        <button id="play" class="btn-play"><span>В БОЙ</span><b>›</b></button>
+      </div>
+      <div class="menu-side">
+        <button id="open-character" data-open="character" class="btn-ghost">◆ ПЕРСОНАЖ И СКИНЫ</button>
+        <div class="operator-tag"><small>ОПЕРАТОР</small><b id="operator-name">ОПЕРАТОР</b><span id="skin-name">СКИН: DEFAULT</span></div>
+      </div>
+    </div>
+    <footer class="menu-foot"><span id="device-info"></span><span>WASD · мышь · Space · Ctrl · R · G · 1–5 · Tab | Сенсор: джойстик + кнопки</span></footer>
+  </section>
+
+  <!-- ============ MODALS ============ -->
+  <section id="modal-settings" class="modal hidden" role="dialog" aria-label="Настройки">
+    <div class="panel wide">
+      <header><h2>НАСТРОЙКИ</h2><button class="close" data-close>✕</button></header>
+      <div class="tabs" id="settings-tabs"></div>
+      <div class="tab-body" id="settings-body"></div>
+    </div>
+  </section>
+  <section id="modal-stats" class="modal hidden"><div class="panel wide"><header><h2>СТАТИСТИКА</h2><button class="close" data-close>✕</button></header><div id="stats-body" class="scroll"></div></div></section>
+  <section id="modal-achievements" class="modal hidden"><div class="panel wide"><header><h2>ДОСТИЖЕНИЯ</h2><button class="close" data-close>✕</button></header><div id="ach-body" class="scroll ach-grid"></div></div></section>
+  <section id="modal-character" class="modal side hidden"><div class="panel"><header><h2>ПЕРСОНАЖ</h2><button class="close" data-close>✕</button></header><div id="char-body" class="scroll"></div></div></section>
+
+  <!-- ============ LOADING ============ -->
+  <section id="loading" class="screen hidden">
+    <div class="loading-art" id="loading-art"></div>
+    <div class="loading-copy">
+      <span class="eyebrow" id="loading-mode">КОМАНДНЫЙ БОЙ</span>
+      <h2 id="loading-map">INDUSTRIAL</h2>
+      <p id="loading-title" class="sub"></p>
+      <p id="tip" class="tip"></p>
+      <div class="progress"><i id="progress"></i></div>
+      <div class="progress-row"><b id="progress-text">ЗАГРУЗКА 0%</b><span id="progress-stage"></span></div>
+    </div>
+  </section>
+
+  <!-- ============ HUD ============ -->
+  <section id="hud" class="hidden">
+    <div id="look-zone"></div>
+    <div id="move-zone"><div id="joystick"><i></i></div></div>
+    <div id="damage-vignette"></div>
+    <div id="scope" class="hidden"><i></i></div>
+    <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="dot"></i></div>
+    <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
+    <div id="dmg-indicators"></div>
+    <div class="hud-top">
+      <button id="pause-btn" class="hud-btn" aria-label="Пауза">❚❚</button>
+      <canvas id="minimap" width="150" height="150"></canvas>
+      <div id="scorebar"><div class="team a"><b id="score-a">0</b><small id="label-a">КОБРА</small></div><div class="timer" id="timer">5:00</div><div class="team b"><b id="score-b">0</b><small id="label-b">ФЕНИКС</small></div></div>
+      <div id="killfeed"></div>
+    </div>
+    <div id="fps" class="hidden"></div>
+    <div id="toast"></div>
+    <div id="big-message"></div>
+    <div id="kill-confirm"></div>
+    <div id="streak"></div>
+    <div class="hud-bl"><div class="hp"><span class="ico">✚</span><b id="hp">100</b><i class="bar"><i id="hpbar"></i></i></div><div class="armor"><span class="ico">⛨</span><b id="armor">100</b></div></div>
+    <div class="hud-br"><div class="ammo"><b id="ammo-mag">30</b><span>/</span><small id="ammo-res">90</small></div><div id="weapon-name">AK-47</div></div>
+    <div id="slots">
+      <button data-action="slot:ak" data-weapon="ak">AK-47</button><button data-action="slot:glock" data-weapon="glock">GLOCK</button><button data-action="slot:knife" data-weapon="knife">НОЖ</button><button data-action="slot:awp" data-weapon="awp">AWP</button><button data-action="slot:grenade" data-weapon="grenade">✸ <em id="nades">2</em></button>
+    </div>
+    <div id="touch-controls">
+      <button id="fire" class="touch fire" data-action="fire"><span>✦</span></button>
+      <button id="left-fire" class="touch fire mini" data-action="fire"><span>✦</span></button>
+      <button class="touch tb" id="btn-jump" data-action="jump">⤒<small>ПРЫЖОК</small></button>
+      <button class="touch tb" id="btn-crouch" data-action="crouch">⤓<small>ПРИСЕД</small></button>
+      <button class="touch tb" id="btn-reload" data-action="reload">↻<small>ПЕРЕЗАР.</small></button>
+      <button class="touch tb" id="btn-aim" data-action="aim">⊕<small>ПРИЦЕЛ</small></button>
+      <button class="touch tb" id="btn-nade" data-action="grenade">✸<small>ГРАНАТА</small></button>
+      <button class="touch tb sm" id="btn-inspect" data-action="inspect">◉</button>
+      <button class="touch tb sm" id="btn-score" data-action="scoreboard">☰</button>
+    </div>
+    <div id="respawn" class="hidden"><small>ВАС УБИЛ</small><b id="killer-name">—</b><span>ВОЗРОЖДЕНИЕ ЧЕРЕЗ <em id="respawn-t">3</em></span></div>
+    <div id="scoreboard" class="hidden"><div class="panel"><h3>ТАБЛИЦА</h3><table><thead><tr><th>ИГРОК</th><th>У</th><th>С</th><th>ГОЛ</th></tr></thead><tbody id="sb-body"></tbody></table></div></div>
+  </section>
+
+  <section id="pause" class="modal hidden"><div class="panel narrow"><header><h2>ПАУЗА</h2></header>
+    <div class="stack"><button id="resume" class="btn-play small"><span>ПРОДОЛЖИТЬ</span></button><button data-open="settings" class="btn-ghost">НАСТРОЙКИ</button><button id="to-menu" class="btn-ghost danger">ВЫЙТИ В МЕНЮ</button></div>
+  </div></section>
+
+  <!-- ============ RESULTS ============ -->
+  <section id="results" class="screen hidden">
+    <div class="results-inner">
+      <span class="eyebrow" id="res-mode"></span>
+      <h2 id="res-title">ПОБЕДА</h2>
+      <p id="res-sub" class="sub"></p>
+      <div class="res-grid">
+        <div class="res-stats" id="res-stats"></div>
+        <div class="res-board"><table><thead><tr><th>#</th><th>ИГРОК</th><th>У</th><th>С</th><th>ГОЛ</th></tr></thead><tbody id="res-board"></tbody></table></div>
+      </div>
+      <div class="xp-row"><span>ОПЫТ <b id="res-xp">+0</b></span><i class="xpbar big"><i id="res-xpfill"></i></i><span id="res-level">УР. 1</span></div>
+      <div id="res-ach" class="res-ach"></div>
+      <div class="stack row"><button id="again" class="btn-play small"><span>ЕЩЁ РАЗ</span></button><button id="res-menu" class="btn-ghost">В МЕНЮ</button></div>
+    </div>
+  </section>
+
+  <div id="rotate-hint"><b>⟲</b><span>Поверните устройство горизонтально</span></div>
+  <div id="boot"><div class="logo">SLADKIY<span>OFF</span></div><div class="progress"><i id="boot-bar"></i></div><p id="boot-msg">Запуск…</p></div>
+  <noscript>Для игры нужен JavaScript.</noscript>
   <script type="module" src="./js/main.js"></script>
 </body>
 </html>
